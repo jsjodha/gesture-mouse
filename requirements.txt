@@ -1,0 +1,6 @@
+# Aegis Mouse native Windows daemon dependencies
+# NOTE: MediaPipe removed the legacy `mp.solutions` API in 0.10.30+/0.10.31.
+# Pin below 0.10.30 until daemon.py is migrated to MediaPipe Tasks (`hand_landmarker.task`).
+opencv-python>=4.8.0
+mediapipe>=0.10.14,<0.10.30
+pyautogui>=0.9.54

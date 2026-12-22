@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aegis Mouse - Webcam Hand Gesture Spatial Control</title>
+    <!-- Google Fonts for High-Tech Aesthetics -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Orbitron:wght@500;700;900&display=swap" rel="stylesheet">
+    <!-- FontAwesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Styling stylesheet -->
+    <link rel="stylesheet" href="style.css">
+    
+    <!-- MediaPipe Hands & Camera CDNs -->
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+</head>
+<body>
+    <div class="app-container">
+        <!-- Floating Ambient Background Orbs -->
+        <div class="bg-orb orb-1"></div>
+        <div class="bg-orb orb-2"></div>
+        <div class="bg-orb orb-3"></div>
+
+        <!-- Main Header -->
+        <header class="app-header">
+            <div class="logo-area">
+                <i class="fa-solid fa-wand-magic-sparkles brand-icon"></i>
+                <div class="title-wrap">
+                    <h1>AEGIS MOUSE</h1>
+                    <span class="subtitle">Webcam Hand-Gesture Spatial Interface</span>
+                </div>
+            </div>
+            <div class="system-status">
+                <span class="status-indicator" id="mp-status">
+                    <span class="status-dot pulsing"></span>
+                    Initializing Engine...
+                </span>
+            </div>
+        </header>
+
+        <!-- Main Dashboard Layout -->
+        <main class="dashboard-grid">
+            <!-- Left Column: Controls & Telemetry -->
+            <section class="dashboard-panel panel-left glass">
+                <div class="panel-header">
+                    <h2><i class="fa-solid fa-gauge-high panel-icon"></i> System Telemetry</h2>
+                </div>
+
+                <!-- Telemetry Stats Cards -->
+                <div class="telemetry-grid">
+                    <div class="stat-card">
+                        <span class="stat-label">Frame Rate</span>
+                        <div class="stat-value" id="val-fps">00 <span class="unit">FPS</span></div>
+                        <div class="stat-bar-container">
+                            <div class="stat-bar" id="bar-fps" style="width: 0%"></div>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <span class="stat-label">Frame Latency</span>
+                        <div class="stat-value" id="val-latency">-- <span class="unit">ms</span></div>
+                        <div class="stat-bar-container">
+                            <div class="stat-bar bar-latency" id="bar-latency" style="width: 0%"></div>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <span class="stat-label">Signal Quality</span>
+                        <div class="stat-value" id="val-confidence">00<span class="unit">%</span></div>
+                        <div class="stat-bar-container">
+                            <div class="stat-bar bar-confidence" id="bar-confidence" style="width: 0%"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Live Coordinate Tracker -->
+                <div class="telemetry-graph-card">
+                    <div class="graph-header">
+                        <span class="graph-title"><i class="fa-solid fa-hand-pointer"></i> Right Hand (Cursor)</span>
+                        <span class="graph-coordinates" id="val-coords">X: -- | Y: --</span>
+                    </div>
+                    <div class="coordinate-stream">
+                        <div class="coord-axis">
+                            <span class="axis-lbl">X</span>
+                            <div class="axis-bar-container"><div class="axis-bar" id="coord-bar-x" style="width: 0%"></div></div>
+                        </div>
+                        <div class="coord-axis">
+                            <span class="axis-lbl">Y</span>
+                            <div class="axis-bar-container"><div class="axis-bar" id="coord-bar-y" style="width: 0%"></div></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="telemetry-graph-card left-hand-card">
+                    <div class="graph-header">
+                        <span class="graph-title"><i class="fa-solid fa-gear" style="color:var(--danger)"></i> Left Hand (Command)</span>
+                        <span class="graph-coordinates" id="val-left-coords">Vol: --% | Zoom: --x</span>
+                    </div>
+                    <div class="coordinate-stream">
+                        <div class="coord-axis">
+                            <span class="axis-lbl" style="width:25px;">Vol</span>
+                            <div class="axis-bar-container"><div class="axis-bar bar-left-vol" id="coord-bar-left-vol" style="width: 0%; background:var(--danger);"></div></div>
+                        </div>
+                        <div class="coord-axis">
+                            <span class="axis-lbl" style="width:25px;">Zoom</span>
+                            <div class="axis-bar-container"><div class="axis-bar bar-left-zoom" id="coord-bar-left-zoom" style="width: 0%; background:#7f00ff;"></div></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Calibration & Calibration Slider Controls -->
+                <div class="controls-section">
+                    <h3 class="section-title">Calibration & Sensitivity</h3>
+                    
+                    <div class="control-group">
+                        <div class="control-label-wrap">
+                            <span class="control-label"><i class="fa-solid fa-arrows-to-eye"></i> Smoothing Filter</span>
+                            <span class="control-val" id="lbl-smoothing">0.85</span>
+                        </div>
+                        <input type="range" class="control-slider" id="slider-smoothing" min="0.1" max="0.99" step="0.01" value="0.85">
+                        <span class="control-desc">Higher values eliminate jitter but add slight drag.</span>
+                    </div>
+
+                    <div class="control-group">
+                        <div class="control-label-wrap">
+                            <span class="control-label"><i class="fa-solid fa-gauge"></i> Dynamic Acceleration</span>
+                            <span class="control-val" id="lbl-acceleration">1.5x</span>
+                        </div>
+                        <input type="range" class="control-slider" id="slider-acceleration" min="1.0" max="3.0" step="0.1" value="1.5">
+                        <span class="control-desc">Increases cursor velocity for rapid gestures.</span>
+                    </div>
+
+                    <div class="control-group">
+                        <div class="control-label-wrap">
+                            <span class="control-label"><i class="fa-solid fa-hand-pointer"></i> Pinch Sensitivity</span>
+                            <span class="control-val" id="lbl-pinch">0.035</span>
+                        </div>
+                        <input type="range" class="control-slider" id="slider-pinch" min="0.015" max="0.060" step="0.001" value="0.035">
+                        <span class="control-desc">Pinch distance threshold for click detection.</span>
+                    </div>
+
+                    <div class="control-group">
+                        <div class="control-label-wrap">
+                            <span class="control-label"><i class="fa-solid fa-expand"></i> Active Boundary Box</span>
+                            <span class="control-val" id="lbl-boundary">60%</span>
+                        </div>
+                        <input type="range" class="control-slider" id="slider-boundary" min="30" max="80" step="5" value="60">
+                        <span class="control-desc">Size of camera tracking frame mapped to screen.</span>
+                    </div>
+                </div>
+
+                <!-- Event logs -->
+                <div class="logs-section">
+                    <h3 class="section-title">Gesture Action Feed</h3>
+                    <div class="log-container" id="log-feed">
+                        <div class="log-entry system-msg"><i class="fa-solid fa-info-circle"></i> Camera stream ready. Initializing computer vision models...</div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Right Column: Visualizer & Simulated Desktop Sandbox -->
+            <section class="dashboard-column-right">
+                <!-- Top Panel: Camera Feed with Neon Overlay -->
+                <div class="dashboard-panel panel-camera glass">
+                    <div class="panel-header">
+                        <h2><i class="fa-solid fa-video panel-icon"></i> Dynamic Skeletal Overlay</h2>
+                        <div class="control-toggles">
+                            <button class="toggle-btn active" id="btn-toggle-cam" title="Toggle Camera Visualizer"><i class="fa-solid fa-camera"></i></button>
+                            <button class="toggle-btn active" id="btn-toggle-skeleton" title="Toggle Skeleton Lines"><i class="fa-solid fa-diagram-project"></i></button>
+                        </div>
+                    </div>
+                    <div class="viewport-container">
+                        <!-- Hidden webcam video tag -->
+                        <video class="input-video" id="webcam-feed" playsinline autoplay muted width="640" height="480"></video>
+                        <!-- Canvas overlay for hand landmarks -->
+                        <canvas class="overlay-canvas" id="canvas-overlay" width="640" height="480"></canvas>
+                        <!-- Loader backdrop -->
+                        <div class="viewport-loader" id="viewport-loader">
+                            <i class="fa-solid fa-circle-notch fa-spin loader-spinner"></i>
+                            <p>Loading MediaPipe Hand models (WASM)...</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Bottom Panel: Virtual OS Sandbox Workspace -->
+                <div class="dashboard-panel panel-sandbox glass">
+                    <div class="panel-header">
+                        <h2><i class="fa-solid fa-desktop panel-icon"></i> Interactive Desktop Sandbox</h2>
+                        <span class="sandbox-hint">Pinch index/thumb to Click/Drag, middle/thumb to Right-Click. Hover index to move. Index+Middle extended to Scroll.</span>
+                    </div>
+
+                    <div class="sandbox-desktop" id="sandbox-area">
+                        <!-- The Virtual Cursor Dot -->
+                        <div class="virtual-cursor" id="virtual-cursor">
+                            <div class="cursor-glow"></div>
+                            <div class="cursor-ripple" id="cursor-ripple"></div>
+                        </div>
+
+                        <!-- Vertical Neon Volume HUD Indicator -->
+                        <div class="volume-hud-indicator" id="volume-hud">
+                            <div class="volume-hud-icon"><i class="fa-solid fa-volume-high"></i></div>
+                            <div class="volume-hud-track">
+                                <div class="volume-hud-fill" id="volume-hud-fill" style="height: 0%"></div>
+                            </div>
+                            <div class="volume-hud-label" id="volume-hud-val">0%</div>
+                        </div>
+
+                        <!-- Neon Zoom HUD Indicator -->
+                        <div class="zoom-hud-indicator" id="zoom-hud">
+                            <i class="fa-solid fa-magnifying-glass-plus"></i>
+                            <span id="zoom-hud-val">1.00x</span>
+                        </div>
+
+                        <!-- Sandbox Floating Bubble Targets (Fitts' Law Game) -->
+                        <div class="bubble-game-overlay" id="bubble-game">
+                            <div class="game-stats">
+                                <span>Score: <strong id="game-score">0</strong></span>
+                                <span>Targets Cleared: <strong id="game-targets">0/10</strong></span>
+                                <button class="game-reset-btn" id="btn-reset-game"><i class="fa-solid fa-rotate-right"></i> Reset</button>
+                            </div>
+                            <!-- Bubble targets will be dynamically spawned here -->
+                        </div>
+
+                        <!-- Sandbox Workspace Layout -->
+                        <div class="sandbox-layout">
+                            <!-- Left: Interactive Sketch Canvas -->
+                            <div class="sandbox-card glassmorphic-card sandbox-sketch">
+                                <div class="card-title"><i class="fa-solid fa-paintbrush"></i> Hover Sketch Pad</div>
+                                <canvas id="canvas-sketch" class="sketch-canvas"></canvas>
+                                <div class="canvas-actions">
+                                    <button class="action-btn" id="btn-clear-sketch"><i class="fa-solid fa-trash-can"></i> Clear</button>
+                                </div>
+                            </div>
+
+                            <!-- Right: Scrollable Feed Panel & Modal Launcher -->
+                            <div class="sandbox-right-col">
+                                <div class="sandbox-card glassmorphic-card sandbox-scroller">
+                                    <div class="card-title"><i class="fa-solid fa-arrows-up-down"></i> Gesture Scroller</div>
+                                    <div class="scroll-wrapper" id="scroll-wrapper">
+                                        <div class="scroll-item item-1">
+                                            <h4>🚀 Quantum Compute Core</h4>
+                                            <p>Simulating 21-point hand spatial vectors via WebAssembly pipeline.</p>
+                                        </div>
+                                        <div class="scroll-item item-2">
+                                            <h4>🔮 Future UI Paradigms</h4>
+                                            <p>Eliminating physical hardware limits to create natural interfaces.</p>
+                                        </div>
+                                        <div class="scroll-item item-3">
+                                            <h4>🛡️ One-Euro Coordinate Smoothing</h4>
+                                            <p>A sophisticated speed-based filter ensuring low-jitter cursor movement.</p>
+                                        </div>
+                                        <div class="scroll-item item-4">
+                                            <h4>🌌 Ergonomics First Philosophy</h4>
+                                            <p>Keep your hands resting comfortably on your lap or table.</p>
+                                        </div>
+                                        <div class="scroll-item item-5">
+                                            <h4>🎉 System Calibration Complete</h4>
+                                            <p>Aegis Mouse is actively reading camera sensor depth fields.</p>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="sandbox-card glassmorphic-card sandbox-controls">
+                                    <div class="card-title"><i class="fa-solid fa-sliders"></i> Virtual OS Toggles</div>
+                                    <div class="toggles-grid">
+                                        <button class="sandbox-tile" id="tile-sound">
+                                            <i class="fa-solid fa-volume-xmark"></i>
+                                            <span>Sound Muted</span>
+                                        </button>
+                                        <button class="sandbox-tile" id="tile-lock">
+                                            <i class="fa-solid fa-lock"></i>
+                                            <span>Lock Scroll</span>
+                                        </button>
+                                        <button class="sandbox-tile danger" id="tile-pause">
+                                            <i class="fa-solid fa-circle-pause"></i>
+                                            <span>Pause App</span>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Core App Logic Javascript -->
+    <script src="app.js"></script>
+</body>
+</html>
